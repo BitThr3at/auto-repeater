@@ -1,9 +1,11 @@
 package burp.Logs;
 
+import burp.AutoRepeater;
 import burp.AutoRepeater.LogTable;
 import burp.BurpExtender;
 import burp.Filter.Filters;
 import com.google.common.io.Files;
+import burp.IHttpRequestResponse;
 import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
@@ -51,6 +53,25 @@ public class LogEntryMenu extends JPopupMenu {
       @Override
       public void actionPerformed(ActionEvent actionEvent) {
         copyToClipboard(columnValue == null ? "" : columnValue.toString());
+      }
+    }));
+
+    add(new JMenuItem(new AbstractAction("Retest") {
+      @Override
+      public void actionPerformed(ActionEvent actionEvent) {
+        int[] selectedRows = logTable.getSelectedRows();
+        AutoRepeater autoRepeater = BurpExtender.getAutoRepeater();
+        Thread retestThread = new Thread(() -> {
+          for (int selectedRow : selectedRows) {
+            int modelRow = logTable.convertRowIndexToModel(selectedRow);
+            LogEntry selectedEntry = logTableModel.getLogEntry(modelRow);
+            IHttpRequestResponse originalReqResp = selectedEntry.getOriginalRequestResponse();
+            autoRepeater.modifyAndSendRequestAndLog(
+                selectedEntry.getToolFlag(), originalReqResp);
+          }
+        }, "AutoRepeater-retest");
+        retestThread.setDaemon(true);
+        retestThread.start();
       }
     }));
 
